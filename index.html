@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hexa Stack Rush 3D</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- Mobile Data / Internet Required Overlay -->
+  <div id="offlineOverlay" class="modal-overlay hidden">
+    <div class="modal-card warning-border">
+      <div class="modal-icon">📡</div>
+      <h2>Internet Connection Required</h2>
+      <p>Please turn ON <strong>Mobile Data</strong> or <strong>Wi-Fi</strong> to play Hexa Stack Rush 3D and unlock rewards.</p>
+      <button id="retryNetBtn" class="btn-primary">Check Connection</button>
+    </div>
+  </div>
+
+  <!-- Top HUD -->
+  <header class="hud-top">
+    <div class="hud-left">
+      <button id="levelsMenuBtn" class="icon-pill">
+        <span>☰</span> <strong id="hudLevelText">LVL 1</strong>
+      </button>
+      <div class="coin-pill">🪙 <span id="hudCoins">100</span></div>
+    </div>
+
+    <div class="hud-center">
+      <div class="goal-label">GOAL: <span id="hudCleared">0</span> / <span id="hudTarget">25</span></div>
+      <div class="progress-track">
+        <div id="hudProgressFill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button id="spinBtn" class="icon-btn badge-dot" title="Spin Wheel">🎡</button>
+      <button id="skinBtn" class="icon-btn" title="3D Skins">🎨</button>
+      <button id="soundBtn" class="icon-btn" title="Sound">🔊</button>
+      <button id="shareTopBtn" class="icon-btn" title="Share & Earn">📤</button>
+      <button id="infoBtn" class="icon-btn" title="About & Privacy">ℹ️</button>
+    </div>
+  </header>
+
+  <div id="comboBanner" class="combo-banner hidden">COMBO x2!</div>
+  <div id="helperHint" class="helper-hint">Tap a stack below, then tap an empty hex slot!</div>
+
+  <!-- 3D Three.js Canvas -->
+  <main id="canvasContainer"></main>
+
+  <!-- Bottom Tray & 6 Ad-Locked Power-Ups -->
+  <footer class="hud-bottom">
+    <div id="spawnTray" class="spawn-tray"></div>
+
+    <div class="powerup-grid">
+      <button id="puUndo" class="pu-btn">
+        <span class="pu-icon">↩️</span>
+        <span class="pu-name">Undo</span>
+        <span class="pu-tag">🎬 Ad</span>
+      </button>
+      <button id="puHint" class="pu-btn">
+        <span class="pu-icon">💡</span>
+        <span class="pu-name">Hint</span>
+        <span class="pu-tag">🎬 Ad</span>
+      </button>
+      <button id="puHammer" class="pu-btn">
+        <span class="pu-icon">🔨</span>
+        <span class="pu-name">Smash</span>
+        <span class="pu-tag">🎬 Ad</span>
+      </button>
+      <button id="puShuffle" class="pu-btn">
+        <span class="pu-icon">🔀</span>
+        <span class="pu-name">Shuffle</span>
+        <span class="pu-tag">🎬 Ad</span>
+      </button>
+      <button id="puClearColor" class="pu-btn">
+        <span class="pu-icon">✨</span>
+        <span class="pu-name">Bomb</span>
+        <span class="pu-tag">🎬 Ad</span>
+      </button>
+      <button id="puExtraPad" class="pu-btn">
+        <span class="pu-icon">➕</span>
+        <span class="pu-name">Pad</span>
+        <span class="pu-tag">🎬 Ad</span>
+      </button>
+    </div>
+
+    <div id="adBannerBar" class="ad-banner-slot">
+      <span>AdMob Banner Space (320x50)</span>
+    </div>
+  </footer>
+
+  <!-- Generic Feature Ad-Lock Confirmation Modal -->
+  <div id="featureAdModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div id="featureAdIcon" class="modal-icon">🎬</div>
+      <h2 id="featureAdTitle">Unlock Feature</h2>
+      <p id="featureAdDesc">Watch a short rewarded ad to activate this feature.</p>
+      <button id="confirmFeatureAdBtn" class="btn-ad">🎬 Watch Ad Now</button>
+      <button id="cancelFeatureAdBtn" class="btn-secondary">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Level Unlock Gate Modal (Levels 6 - 500) -->
+  <div id="unlockModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="badge-pill">LEVEL <span id="unlockLvlNum">6</span> LOCKED 🔒</div>
+      <h2>Unlock Next Level</h2>
+      <p>Levels 1–5 are free! Watch a short rewarded ad to permanently unlock <strong>Level <span id="unlockLvlNum2">6</span></strong>.</p>
+      <button id="watchUnlockAdBtn" class="btn-ad">🎬 Watch Ad & Unlock Level</button>
+      <button id="closeUnlockBtn" class="btn-secondary">Back</button>
+    </div>
+  </div>
+
+  <!-- Level Complete Modal -->
+  <div id="winModal" class="modal-overlay hidden">
+    <div class="modal-card win-border">
+      <div class="modal-icon">🏆</div>
+      <h2>Level <span id="winLvlNum">1</span> Complete!</h2>
+      <p class="reward-summary">Earned <strong>+50 Coins</strong> • Score: <strong id="winScore">0</strong></p>
+      <button id="doubleCoinsAdBtn" class="btn-ad">🎬 Watch Ad: Claim 2X Coins (+100)</button>
+      <button id="nextLevelBtn" class="btn-primary">Next Level ➔</button>
+      <button id="shareWinBtn" class="btn-share">🎬 Watch Ad: Share & Earn +50 Coins</button>
+    </div>
+  </div>
+
+  <!-- Board Full / Out of Moves Modal -->
+  <div id="loseModal" class="modal-overlay hidden">
+    <div class="modal-card warning-border">
+      <div class="modal-icon">🧱</div>
+      <h2>Board Full!</h2>
+      <p>No empty hex slots left. Watch an ad to smash 3 stacks and keep playing!</p>
+      <button id="reviveAdBtn" class="btn-ad">🎬 Watch Ad: Smash 3 Stacks</button>
+      <button id="restartLvlBtn" class="btn-secondary">↻ Restart Level</button>
+    </div>
+  </div>
+
+  <!-- 500 Levels Drawer Modal -->
+  <div id="levelsModal" class="modal-overlay hidden">
+    <div class="modal-card levels-card">
+      <div class="modal-header-row">
+        <h3>500 Levels</h3>
+        <button id="closeLevelsBtn" class="close-x">✕</button>
+      </div>
+      <p class="sub-note">Levels 1–5 Free • Levels 6–500 Unlock via Rewarded Ad</p>
+      <div id="levelRangeTabs" class="range-tabs"></div>
+      <div id="levelsGrid" class="levels-grid"></div>
+    </div>
+  </div>
+
+  <!-- Daily Lucky Spin Modal -->
+  <div id="spinModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3>Lucky Reward Wheel</h3>
+        <button id="closeSpinBtn" class="close-x">✕</button>
+      </div>
+      <div id="wheelVisual" class="wheel-circle">🎡</div>
+      <p id="spinResultText">Watch a rewarded ad to spin and win up to <strong>500 Coins</strong> or a <strong>Free Level Unlock</strong>!</p>
+      <button id="watchSpinAdBtn" class="btn-ad">🎬 Watch Ad & Spin Wheel</button>
+    </div>
+  </div>
+
+  <!-- 3D Tile Skins Modal -->
+  <div id="skinsModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3>3D Hex Tile Themes</h3>
+        <button id="closeSkinsBtn" class="close-x">✕</button>
+      </div>
+      <div id="skinsList" class="skins-list"></div>
+    </div>
+  </div>
+
+  <!-- Privacy & Contact Info Modal (Play Store Compliance) -->
+  <div id="infoModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3>Hexa Stack Rush 3D</h3>
+        <button id="closeInfoBtn" class="close-x">✕</button>
+      </div>
+      <p><strong>Version 1.0 • 500 3D Levels</strong><br/>100% Client-Side 3D Puzzle Experience.</p>
+      <p style="font-size:12px;">We respect your privacy. Game progress is saved locally on your device. Third-party ad partners (Google AdMob) may use device advertising IDs to serve relevant ads.</p>
+      <p style="font-size:12px;">Support & Contact:<br/><strong>Dystofflinegamesappsstudio@gmail.com</strong></p>
+      <button id="closeInfoOkBtn" class="btn-primary">Got It</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+  </html>
