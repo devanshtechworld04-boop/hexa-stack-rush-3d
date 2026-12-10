@@ -1,0 +1,12 @@
+{
+  "name": "hexa-stack-rush-3d",
+  "version": "1.0.0",
+  "description": "Hexa Stack Rush 3D - 500 Levels 3D Hex Sorting Puzzle",
+  "main": "game.js",
+  "dependencies": {
+    "@capacitor-community/admob": "^6.0.0",
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  }
+}
