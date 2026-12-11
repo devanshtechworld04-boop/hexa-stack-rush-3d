@@ -1,8 +1,8 @@
 /* ==========================================================================
-   HEXA STACK RUSH 3D — Production Build with Live AdMob Unit IDs
-   • App Open, Banner, Interstitial, Rewarded, Rewarded Interstitial & Native
-   • 500 Levels (1–5 Free | 6–500 Rewarded Ad Unlock)
-   • 6-Option Spin Wheel • 9 3D Tile Themes • Mobile Data ON Guard
+   HEXA STACK RUSH 3D v2.1 — Strict Ad-Verified Production Build
+   • Local Three.js 3D Engine (Instant Board & Tray Rendering)
+   • Strict AdMob Verification: Zero Coins / Zero Unlocks Until Ad Completes
+   • 6-Option Spin Wheel • 9 3D Themes • Levels 1–5 Free, 6–500 Ad-Gated
    ========================================================================== */
 
 const TOTAL_LEVELS = 500;
@@ -18,7 +18,6 @@ const ADMOB_CONFIG = {
   rewardedInterstitialId: "ca-app-pub-1635608292099840/1862335754"
 };
 
-/* ---------------- 9 3D Tile Themes ---------------- */
 const TILE_THEMES = {
   candy: {
     name: "1. Glossy Candy (Default)",
@@ -85,10 +84,9 @@ const SPIN_PRIZES = [
   { label: "+300 Bonus Coins ⚡", apply: () => { state.coins += 300; } }
 ];
 
-/* ---------------- Persistent LocalStorage ---------------- */
 const defaultState = {
   currentLevel: 1,
-  unlockedMaxLevel: FREE_LEVELS_LIMIT, // Levels 1-5 Free; Levels 6-500 Rewarded Ad
+  unlockedMaxLevel: FREE_LEVELS_LIMIT,
   coins: 100,
   soundEnabled: true,
   activeTheme: "candy",
@@ -103,7 +101,7 @@ const defaultState = {
   questClaimed: [false, false, false]
 };
 
-let state = { ...defaultState, ...JSON.parse(localStorage.getItem("hexaStackRushProd") || "{}") };
+let state = { ...defaultState, ...JSON.parse(localStorage.getItem("hexaStackRushV4") || "{}") };
 
 function checkDailyReset() {
   const today = new Date().toDateString();
@@ -120,7 +118,7 @@ function checkDailyReset() {
 checkDailyReset();
 
 function saveState() {
-  localStorage.setItem("hexaStackRushProd", JSON.stringify(state));
+  localStorage.setItem("hexaStackRushV4", JSON.stringify(state));
   updateHud();
 }
 
@@ -132,7 +130,12 @@ function getRankTitle(unlockedLvl) {
   return "Bronze Sorter";
 }
 
-/* ---------------- Zero-Server Web Audio SFX & Music ---------------- */
+function showStatusToast(msg) {
+  const hint = document.getElementById("helperHint");
+  if (hint) hint.innerText = msg;
+}
+
+/* ---------------- Web Audio SFX & Music ---------------- */
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -163,25 +166,17 @@ class SoundEngine {
     osc.stop(this.ctx.currentTime + duration);
   }
 
-  playPlace() {
-    this.playTone(290, "triangle", 0.12, 0.18);
-  }
-
-  playWheelTick() {
-    this.playTone(620, "square", 0.04, 0.08);
-  }
-
+  playPlace() { this.playTone(290, "triangle", 0.12, 0.18); }
+  playWheelTick() { this.playTone(620, "square", 0.04, 0.08); }
   playStackMerge(step = 0) {
     const scale = [440, 493.88, 554.37, 659.25, 739.99, 880, 987.77];
     this.playTone(scale[step % scale.length], "sine", 0.18, 0.16);
   }
-
   playClearPop() {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
       setTimeout(() => this.playTone(f, "triangle", 0.24, 0.16), idx * 50);
     });
   }
-
   playWin() {
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
       setTimeout(() => this.playTone(f, "sine", 0.32, 0.18), idx * 75);
@@ -226,10 +221,15 @@ window.addEventListener("offline", () => {
 });
 setInterval(verifyInternetConnection, 10000);
 
-/* ---------------- Production AdMob + Web Portal Bridge ---------------- */
+/* ---------------- Strict Production AdMob Bridge ---------------- */
 const AdBridge = {
   initialized: false,
+  isAdPlaying: false,
   lastAppOpenShownAt: 0,
+
+  isNativeAndroid() {
+    return Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  },
 
   getPlugin() {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
@@ -245,7 +245,6 @@ const AdBridge = {
       await AdMob.initialize({ initializeForTesting: false });
       this.initialized = true;
 
-      // 1. Show Persistent Bottom Banner
       await AdMob.showBanner({
         adId: ADMOB_CONFIG.bannerId,
         adSize: "BANNER",
@@ -253,13 +252,14 @@ const AdBridge = {
         margin: 0
       });
 
-      // 2. Load & Show App Open Ad on Launch
-      await this.triggerAppOpenAd();
-
-      // 3. Pre-load Interstitial for smooth level transitions
+      // Pre-load Rewarded & Interstitial immediately so first tap is ready
+      AdMob.prepareRewardVideoAd({ adId: ADMOB_CONFIG.rewardedId }).catch(() => {});
+      AdMob.prepareRewardInterstitialAd({ adId: ADMOB_CONFIG.rewardedInterstitialId }).catch(() => {});
       AdMob.prepareInterstitial({ adId: ADMOB_CONFIG.interstitialId }).catch(() => {});
+
+      await this.triggerAppOpenAd();
     } catch (e) {
-      console.warn("AdMob init warning:", e);
+      console.warn("AdMob init note:", e);
     }
   },
 
@@ -267,7 +267,6 @@ const AdBridge = {
     const AdMob = this.getPlugin();
     if (!AdMob || !this.initialized) return;
     const now = Date.now();
-    // Policy-safe 60-second cooldown between App Open impressions
     if (now - this.lastAppOpenShownAt < 60000) return;
     try {
       if (typeof AdMob.loadAppOpen === "function" && typeof AdMob.showAppOpen === "function") {
@@ -275,80 +274,126 @@ const AdBridge = {
         await AdMob.showAppOpen({ adId: ADMOB_CONFIG.appOpenId });
         this.lastAppOpenShownAt = Date.now();
       }
-    } catch (e) {
-      console.warn("App Open ad note:", e);
-    }
+    } catch (e) {}
   },
 
   async showRewarded(rewardTag, onRewardEarned) {
+    if (this.isAdPlaying) return;
     const online = await verifyInternetConnection();
     if (!online) return;
 
+    const btn = document.activeElement;
+    const oldText = btn && btn.tagName === "BUTTON" ? btn.innerText : "";
+    const setBtnLoading = (loading) => {
+      if (btn && btn.tagName === "BUTTON") {
+        btn.disabled = loading;
+        btn.innerText = loading ? "⏳ Loading Ad..." : oldText;
+      }
+    };
+
     const AdMob = this.getPlugin();
-    if (AdMob) {
+    if (AdMob || this.isNativeAndroid()) {
+      if (!AdMob) {
+        showStatusToast("Ad service initializing... Please wait 3s and tap again.");
+        return;
+      }
+      this.isAdPlaying = true;
+      setBtnLoading(true);
       try {
         await AdMob.prepareRewardVideoAd({ adId: ADMOB_CONFIG.rewardedId });
-        await AdMob.showRewardVideoAd();
-        setTimeout(() => onRewardEarned(), 150);
-        return;
-      } catch (err) {
-        // Automatic fallback to Rewarded Interstitial if primary Rewarded Video is filling
+        const reward = await AdMob.showRewardVideoAd();
+        // Grant reward ONLY after ad completes and returns reward object
+        if (reward && (reward.amount > 0 || reward.type)) {
+          onRewardEarned();
+        } else {
+          showStatusToast("Watch the full ad to claim your reward!");
+        }
+        // Pre-warm next ad
+        AdMob.prepareRewardVideoAd({ adId: ADMOB_CONFIG.rewardedId }).catch(() => {});
+      } catch (err1) {
+        // Try Rewarded Interstitial as backup ad unit
         try {
           await AdMob.prepareRewardInterstitialAd({ adId: ADMOB_CONFIG.rewardedInterstitialId });
-          await AdMob.showRewardInterstitialAd();
-          setTimeout(() => onRewardEarned(), 150);
-          return;
+          const reward2 = await AdMob.showRewardInterstitialAd();
+          if (reward2 && (reward2.amount > 0 || reward2.type)) {
+            onRewardEarned();
+          } else {
+            showStatusToast("Watch the full ad to claim your reward!");
+          }
         } catch (err2) {
-          console.warn("AdMob Rewarded fallback:", err2);
+          // NEVER grant coins on error! Inform user cleanly
+          showStatusToast("Ad is still loading from AdMob. Wait 5 seconds and tap again!");
         }
+      } finally {
+        this.isAdPlaying = false;
+        setBtnLoading(false);
       }
+      return;
     }
 
+    // Web Gaming Portals (CrazyGames)
     if (window.CrazyGames && window.CrazyGames.SDK) {
       window.CrazyGames.SDK.ad.requestAd("rewarded", {
         adFinished: () => onRewardEarned(),
-        adError: () => onRewardEarned()
+        adError: () => showStatusToast("Ad unavailable right now. Try again.")
       });
       return;
     }
 
-    // Browser Preview Simulation
-    const btn = document.activeElement;
-    const oldText = btn && btn.tagName === "BUTTON" ? btn.innerText : "";
-    if (btn && btn.tagName === "BUTTON") {
-      btn.disabled = true;
-      btn.innerText = "Loading Ad...";
-    }
+    // Desktop Web Browser Preview Only (Non-Android)
+    setBtnLoading(true);
     setTimeout(() => {
-      if (btn && btn.tagName === "BUTTON") {
-        btn.disabled = false;
-        btn.innerText = oldText;
-      }
+      setBtnLoading(false);
       onRewardEarned();
     }, 900);
   },
 
   async showRewardedInterstitial(rewardTag, onRewardEarned) {
+    if (this.isAdPlaying) return;
     const online = await verifyInternetConnection();
     if (!online) return;
 
+    const btn = document.activeElement;
+    const oldText = btn && btn.tagName === "BUTTON" ? btn.innerText : "";
+    const setBtnLoading = (loading) => {
+      if (btn && btn.tagName === "BUTTON") {
+        btn.disabled = loading;
+        btn.innerText = loading ? "⏳ Loading Ad..." : oldText;
+      }
+    };
+
     const AdMob = this.getPlugin();
-    if (AdMob) {
+    if (AdMob || this.isNativeAndroid()) {
+      if (!AdMob) {
+        showStatusToast("Ad service initializing... Wait 3s and try again.");
+        return;
+      }
+      this.isAdPlaying = true;
+      setBtnLoading(true);
       try {
         await AdMob.prepareRewardInterstitialAd({ adId: ADMOB_CONFIG.rewardedInterstitialId });
-        await AdMob.showRewardInterstitialAd();
-        setTimeout(() => onRewardEarned(), 150);
-        return;
-      } catch (err) {
-        // Fallback to standard Rewarded Video
+        const reward = await AdMob.showRewardInterstitialAd();
+        if (reward && (reward.amount > 0 || reward.type)) {
+          onRewardEarned();
+        } else {
+          showStatusToast("Watch the full ad to activate this power-up!");
+        }
+        AdMob.prepareRewardInterstitialAd({ adId: ADMOB_CONFIG.rewardedInterstitialId }).catch(() => {});
+      } catch (err1) {
+        this.isAdPlaying = false;
+        setBtnLoading(false);
         return this.showRewarded(rewardTag, onRewardEarned);
+      } finally {
+        this.isAdPlaying = false;
+        setBtnLoading(false);
       }
+      return;
     }
+
     return this.showRewarded(rewardTag, onRewardEarned);
   },
 
   showInterstitialIfDue(completedLevel) {
-    // Play Store Safe: Interstitial every 3 completed levels
     if (completedLevel % 3 !== 0) return;
     const AdMob = this.getPlugin();
     if (AdMob) {
@@ -403,7 +448,7 @@ function getLevelConfig(levelNum) {
   return { level: lvl, colorCount, targetTiles, prefilledCount };
 }
 
-/* ---------------- Three.js 3D Scene, Jump Arcs & Particles ---------------- */
+/* ---------------- Three.js 3D Scene & Board ---------------- */
 let scene, camera, renderer, raycaster, pointer;
 let boardCells = [];
 let trayStacks = [null, null, null];
@@ -432,18 +477,25 @@ function axialToWorld(q, r) {
 
 function initThree() {
   const container = document.getElementById("canvasContainer");
+  if (typeof THREE === "undefined") {
+    showStatusToast("3D graphics failed to initialize. Please restart app.");
+    return;
+  }
   scene = new THREE.Scene();
 
-  camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  const width = container.clientWidth || window.innerWidth;
+  const height = container.clientHeight || (window.innerHeight - 230);
+
+  camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
   camera.position.set(0, 12.2, 9.4);
   camera.lookAt(0, 0, 0.4);
 
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.74));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.78));
   const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
   dirLight.position.set(6, 14, 8);
   scene.add(dirLight);
@@ -452,9 +504,11 @@ function initThree() {
   pointer = new THREE.Vector2();
 
   window.addEventListener("resize", () => {
-    camera.aspect = container.clientWidth / container.clientHeight;
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || (window.innerHeight - 230);
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setSize(w, h);
   });
 
   renderer.domElement.addEventListener("pointerdown", onBoardPointerDown);
@@ -465,7 +519,7 @@ function createHexMesh(colorHex, height = TILE_HEIGHT, isBase = false) {
   const theme = TILE_THEMES[state.activeTheme] || TILE_THEMES.candy;
   const geo = new THREE.CylinderGeometry(HEX_RADIUS * 0.88, HEX_RADIUS * 0.92, height, 6);
   const mat = isBase
-    ? new THREE.MeshStandardMaterial({ color: 0x1e294b, roughness: 0.7, metalness: 0.15 })
+    ? new THREE.MeshStandardMaterial({ color: 0x24325c, roughness: 0.65, metalness: 0.2 })
     : new THREE.MeshStandardMaterial({
         color: colorHex,
         roughness: theme.roughness,
@@ -477,6 +531,7 @@ function createHexMesh(colorHex, height = TILE_HEIGHT, isBase = false) {
 }
 
 function spawnBurstParticles(x, y, z, colorHex) {
+  if (!scene) return;
   const geo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
   for (let i = 0; i < 16; i++) {
     const mat = new THREE.MeshBasicMaterial({ color: colorHex });
@@ -496,16 +551,16 @@ function spawnBurstParticles(x, y, z, colorHex) {
 }
 
 function clearHintRing() {
-  if (hintRingMesh) {
+  if (hintRingMesh && scene) {
     scene.remove(hintRingMesh);
     hintRingMesh = null;
   }
 }
 
 function addHexCell(q, r) {
-  if (boardCells.some(c => c.q === q && c.r === r)) return false;
+  if (!scene || boardCells.some(c => c.q === q && c.r === r)) return false;
   const { x, z } = axialToWorld(q, r);
-  const baseMesh = createHexMesh(0x1e294b, 0.16, true);
+  const baseMesh = createHexMesh(0x24325c, 0.18, true);
   baseMesh.position.set(x, 0, z);
   scene.add(baseMesh);
 
@@ -518,10 +573,12 @@ function addHexCell(q, r) {
 function buildLevel(levelNum) {
   clearHintRing();
   activeJumpAnims = [];
-  boardCells.forEach(cell => {
-    scene.remove(cell.baseMesh);
-    cell.stack.forEach(t => scene.remove(t.mesh));
-  });
+  if (scene) {
+    boardCells.forEach(cell => {
+      scene.remove(cell.baseMesh);
+      cell.stack.forEach(t => scene.remove(t.mesh));
+    });
+  }
   boardCells = [];
 
   const cfg = getLevelConfig(levelNum);
@@ -566,6 +623,7 @@ function generateStackColors(colorCount, maxLen = 5) {
 }
 
 function pushColorsToCell(cell, colorIndices) {
+  if (!scene) return;
   const theme = TILE_THEMES[state.activeTheme] || TILE_THEMES.candy;
   colorIndices.forEach(cIdx => {
     const hexColor = theme.colors[cIdx % theme.colors.length];
@@ -706,7 +764,7 @@ function onBoardPointerDown(event) {
       clickedCell.stack = [];
       hammerMode = false;
       document.getElementById("puHammer").classList.remove("active-mode");
-      document.getElementById("helperHint").innerText = "Stack smashed! Keep sorting.";
+      showStatusToast("Stack smashed! Keep sorting.");
       sfx.playClearPop();
     }
     return;
@@ -846,24 +904,34 @@ function checkWinOrLose() {
   }
 }
 
-/* ---------------- HUD & Level Unlock System ---------------- */
+/* ---------------- Safe HUD Update ---------------- */
+function setTextSafe(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.innerText = val;
+}
+
 function updateHud() {
   const cfg = getLevelConfig(state.currentLevel);
-  document.getElementById("hudLevelText").innerText = `LVL ${state.currentLevel}`;
-  document.getElementById("hudCoins").innerText = state.coins;
-  document.getElementById("hudCleared").innerText = clearedCount;
-  document.getElementById("hudTarget").innerText = cfg.targetTiles;
-  document.getElementById("hudRankName").innerText = getRankTitle(state.unlockedMaxLevel);
-  document.getElementById("hudStreakDays").innerText = state.streakDays;
-  document.getElementById("hudChestPct").innerText = state.chestCharge;
+  setTextSafe("hudLevelText", `LVL ${state.currentLevel}`);
+  setTextSafe("hudCoins", state.coins);
+  setTextSafe("hudCleared", clearedCount);
+  setTextSafe("hudTarget", cfg.targetTiles);
+  setTextSafe("hudRankName", getRankTitle(state.unlockedMaxLevel));
+  setTextSafe("hudStreakDays", state.streakDays);
+  setTextSafe("hudChestPct", state.chestCharge);
 
   const chestPill = document.getElementById("chestProgressPill");
-  if (state.chestCharge >= 100) chestPill.classList.add("ready");
-  else chestPill.classList.remove("ready");
+  if (chestPill) {
+    if (state.chestCharge >= 100) chestPill.classList.add("ready");
+    else chestPill.classList.remove("ready");
+  }
 
-  const pct = Math.min(100, Math.round((clearedCount / cfg.targetTiles) * 100));
-  document.getElementById("hudProgressFill").style.width = `${pct}%`;
-  document.getElementById("soundBtn").innerText = state.soundEnabled ? "🔊" : "🔇";
+  const fill = document.getElementById("hudProgressFill");
+  if (fill) {
+    const pct = Math.min(100, Math.round((clearedCount / cfg.targetTiles) * 100));
+    fill.style.width = `${pct}%`;
+  }
+  setTextSafe("soundBtn", state.soundEnabled ? "🔊" : "🔇");
 }
 
 function requestStartLevel(targetLevel) {
@@ -876,8 +944,8 @@ function requestStartLevel(targetLevel) {
     buildLevel(targetLevel);
   } else {
     pendingUnlockLevel = targetLevel;
-    document.getElementById("unlockLvlNum").innerText = targetLevel;
-    document.getElementById("unlockLvlNum2").innerText = targetLevel;
+    setTextSafe("unlockLvlNum", targetLevel);
+    setTextSafe("unlockLvlNum2", targetLevel);
     document.getElementById("unlockModal").classList.remove("hidden");
   }
 }
@@ -920,13 +988,13 @@ document.getElementById("doubleCoinsAdBtn").onclick = () => {
 /* ---------------- 6 Ad-Locked Power-Up Buttons ---------------- */
 document.getElementById("puUndo").onclick = () => {
   if (!undoSnapshot) {
-    document.getElementById("helperHint").innerText = "Place a stack first before using Undo!";
+    showStatusToast("Place a stack first before using Undo!");
     return;
   }
   openFeatureAdGate("↩️", "Undo Last Move", "Watch a short rewarded ad to undo your previous stack placement.", () => {
     restoreUndoSnapshot();
     sfx.playPlace();
-    document.getElementById("helperHint").innerText = "Last move undone!";
+    showStatusToast("Last move undone!");
   });
 };
 
@@ -953,20 +1021,20 @@ document.getElementById("puHint").onclick = () => {
     hintRingMesh.rotation.x = -Math.PI / 2;
     hintRingMesh.position.set(bestCell.x, 0.14, bestCell.z);
     scene.add(hintRingMesh);
-    document.getElementById("helperHint").innerText = "Tap the glowing gold hex slot!";
+    showStatusToast("Tap the glowing gold hex slot!");
   });
 };
 
 document.getElementById("puHammer").onclick = () => {
   const occupied = boardCells.some(c => c.stack.length > 0);
   if (!occupied) {
-    document.getElementById("helperHint").innerText = "No stacks on board to smash!";
+    showStatusToast("No stacks on board to smash!");
     return;
   }
   openFeatureAdGate("🔨", "Smash Hammer", "Watch a short rewarded ad, then tap any stack on the board to destroy it.", () => {
     hammerMode = true;
     document.getElementById("puHammer").classList.add("active-mode");
-    document.getElementById("helperHint").innerText = "Tap any 3D stack on the board to smash it!";
+    showStatusToast("Tap any 3D stack on the board to smash it!");
   });
 };
 
@@ -974,7 +1042,7 @@ document.getElementById("puShuffle").onclick = () => {
   openFeatureAdGate("🔀", "Shuffle Tray", "Watch a short rewarded ad to replace your 3 bottom stacks with fresh colors.", () => {
     refillSpawnTray();
     sfx.playPlace();
-    document.getElementById("helperHint").innerText = "New stacks shuffled!";
+    showStatusToast("New stacks shuffled!");
   });
 };
 
@@ -1015,11 +1083,11 @@ document.getElementById("puExtraPad").onclick = () => {
     for (const [q, r] of outerRing) {
       if (addHexCell(q, r)) {
         sfx.playPlace();
-         document.getElementById("helperHint").innerText = "Extra hex pad added to board!";
+        showStatusToast("Extra hex pad added to board!");
         return;
       }
     }
-    document.getElementById("helperHint").innerText = "Maximum board pads already unlocked!";
+    showStatusToast("Maximum board pads already unlocked!");
   });
 };
 
@@ -1056,7 +1124,7 @@ function triggerAdGatedShare() {
     }
     if (navigator.clipboard) {
       await navigator.clipboard.writeText(shareText);
-      alert("Score copied & +50 Coins added! Paste and share with your friends.");
+      showStatusToast("Score copied & +50 Coins added!");
     }
   });
 }
@@ -1090,7 +1158,7 @@ document.getElementById("levelsMenuBtn").onclick = () => {
     tab.className = "range-tab" + (idx === activeRangeIdx ? " active" : "");
     tab.innerText = `${s}-${e}`;
     tab.onclick = () => {
-      document.querySelectorAll(".range-tab").forEach(t => t.classList.remove("active"));
+       document.querySelectorAll(".range-tab").forEach(t => t.classList.remove("active"));
       tab.classList.add("active");
       renderLevelsRange(s, e);
     };
@@ -1105,7 +1173,7 @@ document.getElementById("closeLevelsBtn").onclick = () => {
   document.getElementById("levelsModal").classList.add("hidden");
 };
 
-/* ---------------- Fixed 6-Option Segmented Spin Wheel ---------------- */
+/* ---------------- 6-Option Segmented Spin Wheel ---------------- */
 document.getElementById("spinBtn").onclick = () => {
   document.getElementById("spinModal").classList.remove("hidden");
 };
@@ -1240,7 +1308,7 @@ document.getElementById("openChestAdBtn").onclick = () => {
     saveState();
     sfx.playWin();
     document.getElementById("chestModal").classList.add("hidden");
-    document.getElementById("helperHint").innerText = "🎁 Mystery Chest Opened: +300 Coins!";
+    showStatusToast("🎁 Mystery Chest Opened: +300 Coins!");
   });
 };
 
@@ -1334,6 +1402,16 @@ document.getElementById("soundBtn").onclick = () => {
   saveState();
 };
 
+document.getElementById("infoBtn").onclick = () => {
+  document.getElementById("infoModal").classList.remove("hidden");
+};
+document.getElementById("closeInfoBtn").onclick = () => {
+  document.getElementById("infoModal").classList.add("hidden");
+};
+document.getElementById("closeInfoOkBtn").onclick = () => {
+  document.getElementById("infoModal").classList.add("hidden");
+};
+
 document.getElementById("retryNetBtn").onclick = verifyInternetConnection;
 
 /* ---------------- 3D Animation Loop ---------------- */
@@ -1373,7 +1451,9 @@ function animate() {
     }
   }
 
-  renderer.render(scene, camera);
+  if (renderer && scene && camera) {
+    renderer.render(scene, camera);
+  }
 }
 
 /* ---------------- Boot ---------------- */
