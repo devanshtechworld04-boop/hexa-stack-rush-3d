@@ -29,30 +29,36 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Prepare Web Assets in www/
-        run: |
-          mkdir -p www
-          cp index.html style.css game.js www/
-
-      - name: Install Capacitor & AdMob Dependencies
+      - name: Install Dependencies & Prepare www/
         run: |
           npm install
+          mkdir -p www
+          cp index.html style.css game.js www/
+          cp node_modules/three/build/three.min.js www/
+
+      - name: Add Android Platform & Sync
+        run: |
           npx cap add android
           npx cap sync android
 
-      - name: Inject Production AdMob Application ID
+      - name: Inject Production AdMob App ID & Permissions
         run: |
           python3 -c '
           path = "android/app/src/main/AndroidManifest.xml"
           with open(path, "r") as f:
               xml = f.read()
+          perms = """    <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="com.google.android.gms.permission.AD_ID" />\n"""
+          if "com.google.android.gms.permission.AD_ID" not in xml:
+              xml = xml.replace("<application", perms + "    <application", 1)
           meta = """        <meta-data
               android:name="com.google.android.gms.ads.APPLICATION_ID"
               android:value="ca-app-pub-1635608292099840~5993152451"/>\n    </application>"""
           if "com.google.android.gms.ads.APPLICATION_ID" not in xml:
               xml = xml.replace("</application>", meta)
-              with open(path, "w") as f:
-                  f.write(xml)
+          with open(path, "w") as f:
+              f.write(xml)
           '
 
       - name: Build Release APK & AAB
