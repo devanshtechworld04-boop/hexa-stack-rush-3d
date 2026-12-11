@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Hexa Stack Rush 3D</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="three.min.js"></script>
 </head>
 <body>
-  <!-- Mobile Data / Internet Required Overlay -->
+  <!-- Mobile Data / Internet Required Blocker -->
   <div id="offlineOverlay" class="modal-overlay hidden">
     <div class="modal-card warning-border">
       <div class="modal-icon">📡</div>
@@ -36,12 +36,21 @@
 
     <div class="hud-right">
       <button id="spinBtn" class="icon-btn badge-dot" title="Spin Wheel">🎡</button>
-      <button id="skinBtn" class="icon-btn" title="3D Skins">🎨</button>
+      <button id="chestBtn" class="icon-btn" title="Mystery Chest">🎁</button>
+      <button id="skinBtn" class="icon-btn" title="9 3D Themes">🎨</button>
       <button id="soundBtn" class="icon-btn" title="Sound">🔊</button>
       <button id="shareTopBtn" class="icon-btn" title="Share & Earn">📤</button>
-      <button id="infoBtn" class="icon-btn" title="About & Privacy">ℹ️</button>
+      <button id="infoBtn" class="icon-btn" title="Info">ℹ️</button>
     </div>
   </header>
+
+  <!-- Player Rank, Streak & Mystery Chest Sub-Bar -->
+  <div class="sub-status-bar">
+    <button id="rankPillBtn" class="mini-status-pill">🏅 <span id="hudRankName">Bronze Sorter</span></button>
+    <button id="streakBtn" class="mini-status-pill">🔥 Day <span id="hudStreakDays">1</span></button>
+    <button id="missionsBtn" class="mini-status-pill">🎯 Quests</button>
+    <button id="chestProgressPill" class="mini-status-pill chest-pill">🎁 <span id="hudChestPct">0</span>%</button>
+  </div>
 
   <div id="comboBanner" class="combo-banner hidden">COMBO x2!</div>
   <div id="helperHint" class="helper-hint">Tap a stack below, then tap an empty hex slot!</div>
@@ -149,41 +158,82 @@
     </div>
   </div>
 
-  <!-- Daily Lucky Spin Modal -->
+  <!-- Segmented 6-Option Lucky Spin Wheel Modal -->
   <div id="spinModal" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header-row">
-        <h3>Lucky Reward Wheel</h3>
+        <h3>Lucky Spin Wheel</h3>
         <button id="closeSpinBtn" class="close-x">✕</button>
       </div>
-      <div id="wheelVisual" class="wheel-circle">🎡</div>
-      <p id="spinResultText">Watch a rewarded ad to spin and win up to <strong>500 Coins</strong> or a <strong>Free Level Unlock</strong>!</p>
+
+      <div class="wheel-stage">
+        <div class="wheel-pointer">▼</div>
+        <div id="spinWheelDisc" class="wheel-disc">
+          <div class="wheel-label" style="--i:0;">+100 🪙</div>
+          <div class="wheel-label" style="--i:1;">+250 🪙</div>
+          <div class="wheel-label" style="--i:2;">FREE LVL 🔓</div>
+          <div class="wheel-label" style="--i:3;">+500 💎</div>
+          <div class="wheel-label" style="--i:4;">+150 🪙</div>
+          <div class="wheel-label" style="--i:5;">+300 ⚡</div>
+          <div class="wheel-hub">SPIN</div>
+        </div>
+      </div>
+
+      <p id="spinResultText">Watch a rewarded ad to spin the wheel and win rewards!</p>
       <button id="watchSpinAdBtn" class="btn-ad">🎬 Watch Ad & Spin Wheel</button>
     </div>
   </div>
 
-  <!-- 3D Tile Skins Modal -->
+  <!-- 9 3D Tile Skins Modal -->
   <div id="skinsModal" class="modal-overlay hidden">
-    <div class="modal-card">
+    <div class="modal-card levels-card">
       <div class="modal-header-row">
-        <h3>3D Hex Tile Themes</h3>
+        <h3>9 3D Hex Tile Themes</h3>
         <button id="closeSkinsBtn" class="close-x">✕</button>
       </div>
+      <p class="sub-note">Customize your 3D tiles • Unlock any theme via Rewarded Ad</p>
       <div id="skinsList" class="skins-list"></div>
     </div>
   </div>
 
-  <!-- Privacy & Contact Info Modal (Play Store Compliance) -->
+  <!-- Mystery Chest Modal -->
+  <div id="chestModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3>Mystery Treasure Chest</h3>
+        <button id="closeChestBtn" class="close-x">✕</button>
+      </div>
+      <div class="modal-icon">🎁</div>
+      <p id="chestStatusDesc">Clear stacks to fill the chest to 100%, then watch an ad to open it!</p>
+      <div class="progress-track" style="height:12px; margin-bottom:14px;">
+        <div id="chestModalFill" class="progress-fill" style="width:0%;"></div>
+      </div>
+      <button id="openChestAdBtn" class="btn-ad">🎬 Watch Ad & Open Chest</button>
+    </div>
+  </div>
+
+  <!-- Daily Streak & Missions Modal -->
+  <div id="missionsModal" class="modal-overlay hidden">
+    <div class="modal-card levels-card">
+      <div class="modal-header-row">
+        <h3>Daily Quests & Streak</h3>
+        <button id="closeMissionsBtn" class="close-x">✕</button>
+      </div>
+      <div id="streakBox" class="streak-banner"></div>
+      <div id="missionsList" class="skins-list"></div>
+    </div>
+  </div>
+
+  <!-- Privacy & Contact Info Modal -->
   <div id="infoModal" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header-row">
         <h3>Hexa Stack Rush 3D</h3>
         <button id="closeInfoBtn" class="close-x">✕</button>
       </div>
-      <p><strong>Version 1.0 • 500 3D Levels</strong><br/>100% Client-Side 3D Puzzle Experience.</p>
-      <p style="font-size:12px;">We respect your privacy. Game progress is saved locally on your device. Third-party ad partners (Google AdMob) may use device advertising IDs to serve relevant ads.</p>
-      <p style="font-size:12px;">Support & Contact:<br/><strong>Dystofflinegamesappsstudio@gmail.com</strong></p>
-      <button id="closeInfoOkBtn" class="btn-primary">Got It</button>
+      <p><strong>Version 2.1 • 500 3D Levels • 9 Themes</strong><br/>100% Client-Side 3D Puzzle Game.</p>
+      <p style="font-size:12px;">Progress is stored locally on your device. AdMob serves policy-compliant rewarded & banner ads.<br/>Contact: <strong>Dystofflinegamesappsstudio@gmail.com</strong></p>
+      <button id="closeInfoOkBtn" class="btn-primary">Close</button>
     </div>
   </div>
 
