@@ -40,7 +40,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Inject AdMob Application ID into AndroidManifest.xml
+      - name: Inject Production AdMob Application ID
         run: |
           python3 -c '
           path = "android/app/src/main/AndroidManifest.xml"
@@ -48,7 +48,7 @@ jobs:
               xml = f.read()
           meta = """        <meta-data
               android:name="com.google.android.gms.ads.APPLICATION_ID"
-              android:value="ca-app-pub-3940256099942544~3347511713"/>\n    </application>"""
+              android:value="ca-app-pub-1635608292099840~5993152451"/>\n    </application>"""
           if "com.google.android.gms.ads.APPLICATION_ID" not in xml:
               xml = xml.replace("</application>", meta)
               with open(path, "w") as f:
@@ -92,7 +92,7 @@ jobs:
       - name: Upload Signed APK, AAB & Keystore
         uses: actions/upload-artifact@v4
         with:
-          name: HexaStackRush3D-Release-Files
+          name: HexaStackRush3D-Production-Files
           path: |
             HexaStackRush3D-release.apk
             HexaStackRush3D-release.aab
